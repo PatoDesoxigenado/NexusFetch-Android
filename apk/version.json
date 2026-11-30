@@ -1,32 +1,32 @@
 {
-  "versionCode": 3,
-  "versionName": "1.1.0",
-  "updatedAt": "2026-11-28T18:10:07.639475100Z",
-  "releaseNotes": "NexusFetch v1.1.0: Capa de álbum 1:1 automática nos MP3 do YouTube/YT Music, banner automático de atualização no topo, tela de Ajuda e download/carregamento de logs sob demanda.",
+  "versionCode": 4,
+  "versionName": "1.1.5",
+  "updatedAt": "2026-11-30T12:18:10.197885500Z",
+  "releaseNotes": "NexusFetch v1.1.5: Capa de álbum 1:1 automática nos MP3 do YouTube/YT Music, banner automático de atualização no topo, tela de Ajuda e download/carregamento de logs sob demanda.",
   "release": {
       "fileName": "NexusFetch.apk",
       "path": "apk/NexusFetch.apk",
-      "sha256": "4f64dfaac6bdee6d41631e479ba83bdc51d237d03c8f652bb1bbcadf01a5b59e",
-      "sizeBytes": 57020073,
-      "versionCode": 3,
-      "versionName": "1.1.0"
+      "sha256": "a782e16db0e438e9054ff6b3b2dd2269031b0a8edec6b95ea2e24e55e9886b62",
+      "sizeBytes": 57026857,
+      "versionCode": 4,
+      "versionName": "1.1.5"
     },
   "debug": {
     "arm64-v8a": {
       "fileName": "NexusFetch_arm64-v8a-debug.apk",
       "path": "apk/debug/NexusFetch_arm64-v8a-debug.apk",
-      "sha256": "ba9f1896c8482c6db08a27f8220983eaf40fbd830e3be3739a92a4f1d7600eb0",
-      "sizeBytes": 77528591,
-      "versionCode": 3,
-      "versionName": "1.1.0-debug"
+      "sha256": "e3d2ba1f8ca0c117a70cd64cc9dd809864e3b34fe65432b51b2b8238808358d7",
+      "sizeBytes": 77540699,
+      "versionCode": 4,
+      "versionName": "1.1.5-debug"
     },
     "armeabi-v7a": {
       "fileName": "NexusFetch_armeabi-v7a-debug.apk",
       "path": "apk/debug/NexusFetch_armeabi-v7a-debug.apk",
-      "sha256": "909e99d584b6db2e7e6d9aa7a1a567b069706fbd483341a8917fdfc1d454f7a6",
-      "sizeBytes": 70856731,
-      "versionCode": 3,
-      "versionName": "1.1.0-debug"
+      "sha256": "fe950c45cb65f6c9f7cfc553102bee866644446747fec0827c302079a799479a",
+      "sizeBytes": 70868839,
+      "versionCode": 4,
+      "versionName": "1.1.5-debug"
     }
   }
 }

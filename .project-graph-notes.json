@@ -161,6 +161,12 @@
         "Parser Kotlin puro com scanner O(N) para decodificar contextJSON dupla-escapado (GraphSidecar) e tags OpenGraph do Instagram.",
         "Prioriza carrosséis mistos (fotos + vídeos) antes de vídeos isolados, sendo consumido por [[InstagramMetaClient.kt]]."
       ]
+    },
+    "app/src/test/java/io/github/patodesoxigenado/nexusfetch/ui/SettingsViewModelTest.kt": {
+      "summary": [
+        "Testes unitários JUnit 5/MockK do [[SettingsViewModel.kt]] cobrindo salvamento de logs em Downloads e feedback dinâmico isolado.",
+        "Valida limpeza permanente de logs locais, reset de flags e descarte de [[LogFeedback]]."
+      ]
     }
   }
 }

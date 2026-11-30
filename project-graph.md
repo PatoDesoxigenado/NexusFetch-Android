@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > Mapa estrutural e semântico para Obsidian e Otimização de Tokens do Antigravity.
-> **Atualizado em**: 2026-11-28 15:42:59 | **Stack**: Generic | **Arquivos Indexados**: 146
+> **Atualizado em**: 2026-11-30 09:20:51 | **Stack**: Generic | **Arquivos Indexados**: 147
 > **Legenda de Certeza**: `-->` Confirmada | `-.->` Inferida | `⚠️` Dependência Dinâmica/Desconhecida (exige validação no código).
 
 ## 1. Índice Estrutural (Visão Rápida)
@@ -625,6 +625,13 @@ graph TD
 - **Quem usa / Impacto**: Entrypoint ou sem referência estática direta
 
 ### [[app/src/test/java/io/github/patodesoxigenado/nexusfetch/service/ForegroundServiceTypeTest.kt]]
+- **Dependências Confirmadas**: Nenhuma
+- **Quem usa / Impacto**: Entrypoint ou sem referência estática direta
+
+### [[app/src/test/java/io/github/patodesoxigenado/nexusfetch/ui/SettingsViewModelTest.kt]]
+- **Resumo (IA)**:
+  - Testes unitários JUnit 5/MockK do [[SettingsViewModel.kt]] cobrindo salvamento de logs em Downloads e feedback dinâmico isolado.
+  - Valida limpeza permanente de logs locais, reset de flags e descarte de [[LogFeedback]].
 - **Dependências Confirmadas**: Nenhuma
 - **Quem usa / Impacto**: Entrypoint ou sem referência estática direta
 

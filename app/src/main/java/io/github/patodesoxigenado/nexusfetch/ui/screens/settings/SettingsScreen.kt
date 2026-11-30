@@ -1,6 +1,11 @@
 package io.github.patodesoxigenado.nexusfetch.ui.screens.settings
 
 import android.content.Intent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -19,23 +24,34 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
@@ -57,6 +73,7 @@ fun SettingsScreen(
     val status by viewModel.actionStatus.collectAsStateWithLifecycle()
     val context = LocalContext.current
     val extra = LocalNexusColors.current
+    var showClearLogsDialog by rememberSaveable { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         viewModel.refreshLogAvailability()
@@ -242,6 +259,19 @@ fun SettingsScreen(
             }
         }
 
+        AnimatedVisibility(
+            visible = status.logFeedback != null,
+            enter = fadeIn() + expandVertically(),
+            exit = fadeOut() + shrinkVertically(),
+        ) {
+            status.logFeedback?.let { feedback ->
+                LogFeedbackBanner(
+                    feedback = feedback,
+                    onDismiss = viewModel::dismissLogFeedback,
+                )
+            }
+        }
+
         // Diagnostics & Local Logs
         Card(
             shape = RoundedCornerShape(14.dp),
@@ -278,8 +308,8 @@ fun SettingsScreen(
                         )
                     }
                     OutlinedButton(
-                        onClick = viewModel::clearLogs,
-                        enabled = status.hasLogFile || status.logsLoaded,
+                        onClick = { showClearLogsDialog = true },
+                        enabled = (status.hasLogFile || status.logsLoaded) && !status.isSavingLogs,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 8.dp),
                     ) {
@@ -312,7 +342,7 @@ fun SettingsScreen(
                 ) {
                     OutlinedButton(
                         onClick = viewModel::downloadLogsToDevice,
-                        enabled = status.hasLogFile && !status.isBusy,
+                        enabled = status.hasLogFile && !status.isSavingLogs,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     ) {
@@ -323,7 +353,7 @@ fun SettingsScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "Baixar Logs",
+                            text = if (status.isSavingLogs) "Salvando..." else "Baixar Logs",
                             maxLines = 1,
                             softWrap = false,
                             overflow = TextOverflow.Ellipsis,
@@ -341,7 +371,7 @@ fun SettingsScreen(
                                 runCatching { context.startActivity(Intent.createChooser(share, "Exportar logs")) }
                             }
                         },
-                        enabled = status.hasLogFile && !status.isBusy,
+                        enabled = status.hasLogFile && !status.isSavingLogs,
                         modifier = Modifier.weight(1f),
                         contentPadding = PaddingValues(horizontal = 10.dp, vertical = 10.dp),
                     ) {
@@ -363,4 +393,110 @@ fun SettingsScreen(
             }
         }
     }
+
+    if (showClearLogsDialog) {
+        ClearLogsConfirmationDialog(
+            onConfirm = {
+                showClearLogsDialog = false
+                viewModel.clearLogs()
+            },
+            onDismiss = { showClearLogsDialog = false },
+        )
+    }
+}
+
+@Composable
+private fun LogFeedbackBanner(
+    feedback: LogFeedback,
+    onDismiss: () -> Unit,
+) {
+    val extra = LocalNexusColors.current
+    val accentColor = if (feedback.isError) MaterialTheme.colorScheme.error else extra.success
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = accentColor.copy(alpha = 0.14f)),
+        border = BorderStroke(1.5.dp, accentColor),
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                imageVector = if (feedback.isError) Icons.Rounded.ErrorOutline else Icons.Rounded.CheckCircle,
+                contentDescription = null,
+                tint = accentColor,
+                modifier = Modifier.size(22.dp),
+            )
+            Spacer(modifier = Modifier.width(10.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = feedback.title,
+                    style = MaterialTheme.typography.titleSmall,
+                    color = accentColor,
+                )
+                Text(
+                    text = feedback.detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+            }
+            IconButton(
+                onClick = onDismiss,
+                modifier = Modifier.size(32.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Close,
+                    contentDescription = "Fechar aviso",
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ClearLogsConfirmationDialog(
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        icon = {
+            Icon(
+                imageVector = Icons.Rounded.DeleteForever,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.error,
+            )
+        },
+        title = {
+            Text("Excluir logs locais?")
+        },
+        text = {
+            Text(
+                "Tem certeza que deseja apagar todos os logs armazenados neste aparelho?\n\n" +
+                    "Esta ação é permanente e irrecuperável. Se você encontrou algum bug ou problema, " +
+                    "baixe ou exporte os logs antes de continuar.",
+            )
+        },
+        confirmButton = {
+            Button(
+                onClick = onConfirm,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = MaterialTheme.colorScheme.error,
+                    contentColor = MaterialTheme.colorScheme.onError,
+                ),
+            ) {
+                Text("Excluir")
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Cancelar")
+            }
+        },
+    )
 }

@@ -32,9 +32,17 @@ import java.util.Date
 import java.util.Locale
 import javax.inject.Inject
 
+data class LogFeedback(
+    val title: String,
+    val detail: String,
+    val isError: Boolean = false,
+)
+
 data class SettingsActionStatus(
     val isBusy: Boolean = false,
+    val isSavingLogs: Boolean = false,
     val statusMessage: String? = null,
+    val logFeedback: LogFeedback? = null,
     val availableUpdate: UpdateInfo? = null,
     val showTopUpdateBanner: Boolean = false,
     val updateDownloadProgress: Float? = null,
@@ -233,8 +241,12 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    fun dismissLogFeedback() {
+        _actionStatus.update { it.copy(logFeedback = null) }
+    }
+
     fun downloadLogsToDevice() {
-        _actionStatus.update { it.copy(isBusy = true, statusMessage = "Salvando arquivo de logs...") }
+        _actionStatus.update { it.copy(isSavingLogs = true, logFeedback = null) }
         val tempJobId = "logs_${System.currentTimeMillis()}"
         viewModelScope.launch {
             val workDir = workDirCleaner.createJobWorkDir(tempJobId)
@@ -246,14 +258,27 @@ class SettingsViewModel @Inject constructor(
                 val published = publisher.publishLogFile(snapshot, baseName)
                 _actionStatus.update {
                     it.copy(
-                        isBusy = false,
+                        isSavingLogs = false,
                         hasLogFile = logger.hasLogs(),
-                        statusMessage = "Logs salvos em Download/NexusFetch/${published.fileName}",
+                        logFeedback = LogFeedback(
+                            title = "Logs salvos com sucesso",
+                            detail = "Salvo em Download/NexusFetch/${published.fileName}",
+                            isError = false,
+                        ),
                     )
                 }
             } catch (t: Throwable) {
                 val msg = (t as? NexusError)?.userMessage ?: (t.message ?: "Falha ao salvar logs.")
-                _actionStatus.update { it.copy(isBusy = false, statusMessage = msg) }
+                _actionStatus.update {
+                    it.copy(
+                        isSavingLogs = false,
+                        logFeedback = LogFeedback(
+                            title = "Não foi possível salvar os logs",
+                            detail = msg,
+                            isError = true,
+                        ),
+                    )
+                }
             } finally {
                 workDirCleaner.deleteJobWorkDir(tempJobId)
             }
@@ -267,7 +292,11 @@ class SettingsViewModel @Inject constructor(
                 recentLogs = emptyList(),
                 logsLoaded = false,
                 hasLogFile = false,
-                statusMessage = "Logs locais limpos.",
+                logFeedback = LogFeedback(
+                    title = "Logs locais excluídos",
+                    detail = "Todos os registros locais foram apagados permanentemente.",
+                    isError = false,
+                ),
             )
         }
     }
