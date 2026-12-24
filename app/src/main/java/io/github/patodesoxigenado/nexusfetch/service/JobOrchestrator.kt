@@ -161,29 +161,9 @@ class JobOrchestrator @Inject constructor(
 
         val job = appScope.launch {
             val t0 = System.currentTimeMillis()
+            logger.info(request.module.id, "job_start", describeJobStart(request), request.jobId)
             try {
-                val outputs: List<PublishedMedia> = when (request) {
-                    is MediaJobRequest.SingleDownload -> runSingleDownload(request, workDir, processId)
-                    is MediaJobRequest.CollectionDownload -> runCollectionDownload(request, workDir, processId)
-                    is MediaJobRequest.MultiDownloadBatch -> runMultiDownload(request, workDir, processId)
-                    is MediaJobRequest.CompressBatch -> compressorEngine.compressBatch(
-                        files = request.files,
-                        preset = request.preset,
-                        workDir = workDir,
-                    ) { pct, msg -> updateProgress(request.displayTitle, pct, "", "", msg) }
-                    is MediaJobRequest.ConvertBatch -> converterEngine.convertBatch(
-                        files = request.files,
-                        spec = request.spec,
-                        workDir = workDir,
-                    ) { pct, spd, msg -> updateProgress(request.displayTitle, pct, spd, "", msg) }
-                    is MediaJobRequest.TrimMedia -> listOf(
-                        trimmerEngine.trim(
-                            request = request.request,
-                            workDir = workDir,
-                            processId = processId,
-                        ) { pct, msg -> updateProgress(request.displayTitle, pct, "", "", msg) },
-                    )
-                }
+                val outputs: List<PublishedMedia> = dispatchRequest(request, workDir, processId)
 
                 persistHistory(outputs, sourceUrlFrom(request))
                 val durationMs = System.currentTimeMillis() - t0
@@ -615,6 +595,50 @@ class JobOrchestrator @Inject constructor(
             )
         }
     }
+
+    private suspend fun dispatchRequest(
+        request: MediaJobRequest,
+        workDir: File,
+        processId: String,
+    ): List<PublishedMedia> =
+        when (request) {
+            is MediaJobRequest.SingleDownload -> runSingleDownload(request, workDir, processId)
+            is MediaJobRequest.CollectionDownload -> runCollectionDownload(request, workDir, processId)
+            is MediaJobRequest.MultiDownloadBatch -> runMultiDownload(request, workDir, processId)
+            is MediaJobRequest.CompressBatch -> compressorEngine.compressBatch(
+                files = request.files,
+                preset = request.preset,
+                workDir = workDir,
+            ) { pct, msg -> updateProgress(request.displayTitle, pct, "", "", msg) }
+            is MediaJobRequest.ConvertBatch -> converterEngine.convertBatch(
+                files = request.files,
+                spec = request.spec,
+                workDir = workDir,
+            ) { pct, spd, msg -> updateProgress(request.displayTitle, pct, spd, "", msg) }
+            is MediaJobRequest.TrimMedia -> listOf(
+                trimmerEngine.trim(
+                    request = request.request,
+                    workDir = workDir,
+                    processId = processId,
+                ) { pct, msg -> updateProgress(request.displayTitle, pct, "", "", msg) },
+            )
+        }
+
+    private fun describeJobStart(req: MediaJobRequest): String =
+        when (req) {
+            is MediaJobRequest.SingleDownload ->
+                "SingleDownload plataforma=${req.metadata.platform?.id ?: "unknown"} mode=${req.mode} format=${req.formatId ?: "default"}"
+            is MediaJobRequest.CollectionDownload ->
+                "CollectionDownload plataforma=${req.metadata.platform?.id ?: "unknown"} mode=${req.mode} items=${req.selectedItems.size}"
+            is MediaJobRequest.MultiDownloadBatch ->
+                "MultiDownload items=${req.items.size}"
+            is MediaJobRequest.CompressBatch ->
+                "CompressBatch files=${req.files.size} preset=${req.preset.label}"
+            is MediaJobRequest.ConvertBatch ->
+                "ConvertBatch files=${req.files.size} target=${req.spec.targetExtension}"
+            is MediaJobRequest.TrimMedia ->
+                "TrimMedia source=${req.request.sourceInfo.sourceType} audioOnly=${req.request.audioOnly}"
+        }
 
     private fun sourceUrlFrom(req: MediaJobRequest): String? =
         when (req) {

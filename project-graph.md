@@ -2,7 +2,7 @@
 
 > [!NOTE]
 > Mapa estrutural e semântico para Obsidian e Otimização de Tokens do Antigravity.
-> **Atualizado em**: 2026-11-30 09:20:51 | **Stack**: Generic | **Arquivos Indexados**: 147
+> **Atualizado em**: 2026-12-23 21:30:22 | **Stack**: Generic | **Arquivos Indexados**: 149
 > **Legenda de Certeza**: `-->` Confirmada | `-.->` Inferida | `⚠️` Dependência Dinâmica/Desconhecida (exige validação no código).
 
 ## 1. Índice Estrutural (Visão Rápida)
@@ -370,6 +370,13 @@ graph TD
 - **Dependências Confirmadas**: Nenhuma
 - **Quem usa / Impacto**: Entrypoint ou sem referência estática direta
 
+### [[app/src/main/java/io/github/patodesoxigenado/nexusfetch/domain/policy/YouTubeRecoveryPolicy.kt]]
+- **Resumo (IA)**:
+  - Política Kotlin pura para cooldown de auto-update do yt-dlp (24h), detecção de erros recuperáveis (403/SABR/PO Token/QuickJS/EJS) e fallback visionos,web_embedded.
+  - Consumida por [[YoutubeDlEngine.kt]] para evitar bloqueio do auto-update e gerar mensagens diagnósticas claras.
+- **Dependências Confirmadas**: Nenhuma
+- **Quem usa / Impacto**: Entrypoint ou sem referência estática direta
+
 ### [[app/src/main/java/io/github/patodesoxigenado/nexusfetch/service/JobOrchestrator.kt]]
 - **Resumo (IA)**:
   - Orquestrador sequencial único de jobs pesados (Download, Multi-Download, Compressor, Conversor, Recorte).
@@ -621,6 +628,13 @@ graph TD
 - **Quem usa / Impacto**: Entrypoint ou sem referência estática direta
 
 ### [[app/src/test/java/io/github/patodesoxigenado/nexusfetch/domain/policy/YouTubeFastMetaParserTest.kt]]
+- **Dependências Confirmadas**: Nenhuma
+- **Quem usa / Impacto**: Entrypoint ou sem referência estática direta
+
+### [[app/src/test/java/io/github/patodesoxigenado/nexusfetch/domain/policy/YouTubeRecoveryPolicyTest.kt]]
+- **Resumo (IA)**:
+  - Testes unitários JUnit 5 da [[YouTubeRecoveryPolicy.kt]] validando cliente fallback visionos, janela de auto-update 24h e formatação de erros.
+  - Garante que android_vr não seja reintroduzido como cliente de fallback.
 - **Dependências Confirmadas**: Nenhuma
 - **Quem usa / Impacto**: Entrypoint ou sem referência estática direta
 

@@ -16,6 +16,9 @@ class UrlValidatorTest {
         assertEquals(Platform.INSTAGRAM, UrlValidator.detectPlatform("https://www.instagram.com/reel/C8abc123XYZ/"))
         assertEquals(Platform.INSTAGRAM, UrlValidator.detectPlatform("https://www.instagram.com/p/J2HGVL/?img_index=1"))
         assertEquals(Platform.INSTAGRAM, UrlValidator.detectPlatform("https://www.instagram.com/einerd.com.br/p/ABC_123-xy/"))
+        assertEquals(Platform.INSTAGRAM, UrlValidator.detectPlatform("https://www.instagram.com/share/HICguijx2"))
+        assertEquals(Platform.INSTAGRAM, UrlValidator.detectPlatform("https://www.instagram.com/share/p/ABC12345/"))
+        assertEquals(Platform.INSTAGRAM, UrlValidator.detectPlatform("https://www.instagram.com/share/reel/XYZ98765/"))
         assertEquals(Platform.TWITTER, UrlValidator.detectPlatform("https://x.com/user_name/status/1823456789012345678"))
     }
 

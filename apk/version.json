@@ -1,13 +1,13 @@
 {
   "versionCode": 4,
   "versionName": "1.1.5",
-  "updatedAt": "2026-11-30T12:18:10.197885500Z",
+  "updatedAt": "2026-12-24T00:27:11.582489200Z",
   "releaseNotes": "NexusFetch v1.1.5: Capa de álbum 1:1 automática nos MP3 do YouTube/YT Music, banner automático de atualização no topo, tela de Ajuda e download/carregamento de logs sob demanda.",
   "release": {
       "fileName": "NexusFetch.apk",
       "path": "apk/NexusFetch.apk",
-      "sha256": "a782e16db0e438e9054ff6b3b2dd2269031b0a8edec6b95ea2e24e55e9886b62",
-      "sizeBytes": 57026857,
+      "sha256": "1c8891a9a515e5bd9402734d81ccc66549bd5e389e24a562b564a1e1a890f10a",
+      "sizeBytes": 57027953,
       "versionCode": 4,
       "versionName": "1.1.5"
     },
@@ -15,16 +15,16 @@
     "arm64-v8a": {
       "fileName": "NexusFetch_arm64-v8a-debug.apk",
       "path": "apk/debug/NexusFetch_arm64-v8a-debug.apk",
-      "sha256": "e3d2ba1f8ca0c117a70cd64cc9dd809864e3b34fe65432b51b2b8238808358d7",
-      "sizeBytes": 77540699,
+      "sha256": "eb7f1f5505b69c36dc8549a406a8367706b31e83cc47d0247bc826ae6a6e0e0a",
+      "sizeBytes": 77613823,
       "versionCode": 4,
       "versionName": "1.1.5-debug"
     },
     "armeabi-v7a": {
       "fileName": "NexusFetch_armeabi-v7a-debug.apk",
       "path": "apk/debug/NexusFetch_armeabi-v7a-debug.apk",
-      "sha256": "fe950c45cb65f6c9f7cfc553102bee866644446747fec0827c302079a799479a",
-      "sizeBytes": 70868839,
+      "sha256": "ff4704b04b72cb5747f0c3cd1583e402f8606438caee9be43fb38a990e41c1ca",
+      "sizeBytes": 70941963,
       "versionCode": 4,
       "versionName": "1.1.5-debug"
     }

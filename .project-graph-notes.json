@@ -167,6 +167,18 @@
         "Testes unitários JUnit 5/MockK do [[SettingsViewModel.kt]] cobrindo salvamento de logs em Downloads e feedback dinâmico isolado.",
         "Valida limpeza permanente de logs locais, reset de flags e descarte de [[LogFeedback]]."
       ]
+    },
+    "app/src/main/java/io/github/patodesoxigenado/nexusfetch/domain/policy/YouTubeRecoveryPolicy.kt": {
+      "summary": [
+        "Política Kotlin pura para cooldown de auto-update do yt-dlp (24h), detecção de erros recuperáveis (403/SABR/PO Token/QuickJS/EJS) e fallback visionos,web_embedded.",
+        "Consumida por [[YoutubeDlEngine.kt]] para evitar bloqueio do auto-update e gerar mensagens diagnósticas claras."
+      ]
+    },
+    "app/src/test/java/io/github/patodesoxigenado/nexusfetch/domain/policy/YouTubeRecoveryPolicyTest.kt": {
+      "summary": [
+        "Testes unitários JUnit 5 da [[YouTubeRecoveryPolicy.kt]] validando cliente fallback visionos, janela de auto-update 24h e formatação de erros.",
+        "Garante que android_vr não seja reintroduzido como cliente de fallback."
+      ]
     }
   }
 }

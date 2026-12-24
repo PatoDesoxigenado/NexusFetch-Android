@@ -21,14 +21,52 @@ class InstagramMetaClient @Inject constructor(
     private val okHttpClient: OkHttpClient,
     private val logger: NexusLogger,
 ) {
+    suspend fun resolveShareUrl(url: String): String? = withContext(Dispatchers.IO) {
+        val userAgents = listOf(MOBILE_UA, CRAWLER_UA)
+        for (ua in userAgents) {
+            val resolved = runCatching {
+                val request = Request.Builder()
+                    .url(url)
+                    .header("User-Agent", ua)
+                    .header("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
+                    .header("Accept-Language", "en-US,en;q=0.9")
+                    .build()
+                okHttpClient.newCall(request).execute().use { resp ->
+                    val finalUrl = resp.request.url.toString()
+                    if (InstagramMetaParser.extractShortcode(finalUrl) != null) {
+                        return@use finalUrl
+                    }
+                    val html = if (resp.isSuccessful) resp.body?.string().orEmpty() else ""
+                    extractCanonicalPostUrl(html)
+                }
+            }.onFailure { err ->
+                logger.warn("instagram", "resolve_share", "Falha ao resolver link /share/: ${err.message}")
+            }.getOrNull()
+
+            if (!resolved.isNullOrBlank()) {
+                val sc = InstagramMetaParser.extractShortcode(resolved)
+                logger.info("instagram", "resolve_share", "Link /share/ resolvido para shortcode=${sc ?: "?"}")
+                return@withContext resolved
+            }
+        }
+        logger.warn("instagram", "resolve_share", "Link /share/ não retornou URL canônica de post/reel")
+        null
+    }
+
     suspend fun fetchMetadata(url: String): MediaMetadata? = withContext(Dispatchers.IO) {
-        val shortcode = InstagramMetaParser.extractShortcode(url) ?: return@withContext null
+        var effectiveUrl = url
+        var shortcode = InstagramMetaParser.extractShortcode(effectiveUrl)
+        if (shortcode == null && effectiveUrl.contains("/share/", ignoreCase = true)) {
+            effectiveUrl = resolveShareUrl(effectiveUrl) ?: return@withContext null
+            shortcode = InstagramMetaParser.extractShortcode(effectiveUrl)
+        }
+        val resolvedShortcode = shortcode ?: return@withContext null
         val startedNs = System.nanoTime()
-        val postUrl = "https://www.instagram.com/p/$shortcode/"
+        val postUrl = "https://www.instagram.com/p/$resolvedShortcode/"
 
         val (pageHtml, embedHtml) = coroutineScope {
-            val pageDeferred = async(Dispatchers.IO) { fetchHtmlWithCrawlerFallback(postUrl, shortcode) }
-            val embedDeferred = async(Dispatchers.IO) { fetchEmbedWithCrawlerFallback(shortcode) }
+            val pageDeferred = async(Dispatchers.IO) { fetchHtmlWithCrawlerFallback(postUrl, resolvedShortcode) }
+            val embedDeferred = async(Dispatchers.IO) { fetchEmbedWithCrawlerFallback(resolvedShortcode) }
             pageDeferred.await() to embedDeferred.await()
         }
 
@@ -46,14 +84,14 @@ class InstagramMetaClient @Inject constructor(
             ogType.contains("video", ignoreCase = true)
 
         val fullResUrl = if (!isCarousel && !isLikelyVideo) {
-            resolveUncroppedMediaUrl(shortcode)
+            resolveUncroppedMediaUrl(resolvedShortcode)
         } else {
             null
         }
 
         val meta = InstagramMetaParser.buildMetadata(
-            originalUrl = url,
-            shortcode = shortcode,
+            originalUrl = effectiveUrl,
+            shortcode = resolvedShortcode,
             pageHtml = pageHtml,
             embedHtml = embedHtml,
             fullResImageUrl = fullResUrl,
@@ -65,7 +103,7 @@ class InstagramMetaClient @Inject constructor(
             logger.info(
                 module = "instagram",
                 stage = "fast_meta",
-                message = "Post $shortcode tipo=${meta.mediaType.id}$slidesNote",
+                message = "Post $resolvedShortcode tipo=${meta.mediaType.id}$slidesNote",
                 durationMs = elapsedMs,
             )
         }
@@ -133,8 +171,27 @@ class InstagramMetaClient @Inject constructor(
         }.getOrNull()
     }
 
+    private fun extractCanonicalPostUrl(html: String): String? {
+        if (html.isBlank()) return null
+        val ogUrl = InstagramMetaParser.extractMetaTag(html, "og:url")
+        if (ogUrl != null && InstagramMetaParser.extractShortcode(ogUrl) != null) {
+            return ogUrl
+        }
+        val canonical = CANONICAL_LINK_REGEX.find(html)?.groupValues?.getOrNull(1)
+        if (canonical != null && InstagramMetaParser.extractShortcode(canonical) != null) {
+            return InstagramMetaParser.decodeHtmlEntities(canonical)
+        }
+        return null
+    }
+
     private companion object {
         const val CRAWLER_UA = "facebookexternalhit/1.1"
         const val CURL_UA = "curl/8.5.0"
+        const val MOBILE_UA =
+            "Mozilla/5.0 (Linux; Android 15; SM-A556E) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36"
+        val CANONICAL_LINK_REGEX = Regex(
+            """<link\b[^>]*rel=["']canonical["'][^>]*href=["']([^"']+)["']""",
+            RegexOption.IGNORE_CASE,
+        )
     }
 }

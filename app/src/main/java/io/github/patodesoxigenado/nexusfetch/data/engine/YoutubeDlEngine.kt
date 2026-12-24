@@ -24,6 +24,7 @@ import io.github.patodesoxigenado.nexusfetch.domain.policy.TwitterMediaFilter
 import io.github.patodesoxigenado.nexusfetch.domain.policy.UrlValidator
 import io.github.patodesoxigenado.nexusfetch.domain.policy.ValidationStatus
 import io.github.patodesoxigenado.nexusfetch.domain.policy.YouTubeFastMetaParser
+import io.github.patodesoxigenado.nexusfetch.domain.policy.YouTubeRecoveryPolicy
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
@@ -109,7 +110,7 @@ class YoutubeDlEngine @Inject constructor(
                     isInitialized = true
                     val installedVer = resolveInstalledVersion()
                     if (installedVer != null) {
-                        settingsRepository.recordYtDlpVersion(installedVer)
+                        settingsRepository.setYtDlpVersion(installedVer)
                     }
                     val displayVer = installedVer ?: BUNDLED_VERSION_LABEL
                     logger.info("ytdlp", "init", "YoutubeDL + FFmpeg inicializados (versão=$displayVer)")
@@ -134,8 +135,8 @@ class YoutubeDlEngine @Inject constructor(
             ensureInitialized()
             val installedVer = resolveInstalledVersion()
             val lastUpdateMs = settingsRepository.settings.first().lastYtDlpUpdateEpochMs
-            val ageMs = System.currentTimeMillis() - lastUpdateMs
-            if (!force && installedVer != null && ageMs in 0L until AUTO_UPDATE_INTERVAL_MS) {
+            val nowMs = System.currentTimeMillis()
+            if (!YouTubeRecoveryPolicy.shouldRunAutoUpdate(installedVer, lastUpdateMs, nowMs, force)) {
                 return@withContext false
             }
 
@@ -149,8 +150,8 @@ class YoutubeDlEngine @Inject constructor(
                     }.getOrNull() ?: status
                 }
                 val resolved = resolveInstalledVersion()
-                if (resolved != null) {
-                    settingsRepository.recordYtDlpVersion(resolved)
+                if (status != null) {
+                    settingsRepository.recordYtDlpUpdateAttempt(resolved, System.currentTimeMillis())
                 }
                 logger.info("ytdlp", "auto_update", "Auto-update yt-dlp: status=$status versao=${resolved ?: BUNDLED_VERSION_LABEL}")
                 status == YoutubeDL.UpdateStatus.DONE || (installedVer == null && resolved != null)
@@ -197,13 +198,18 @@ class YoutubeDlEngine @Inject constructor(
         }
         val cleanUrl = validation.normalizedUrl
         val platform = validation.detectedPlatform
+        val effectiveUrl = if (platform == Platform.INSTAGRAM && cleanUrl.contains("/share/", ignoreCase = true)) {
+            instagramClient.resolveShareUrl(cleanUrl) ?: cleanUrl
+        } else {
+            cleanUrl
+        }
 
         val nowMs = System.currentTimeMillis()
         metadataCache[cleanUrl]?.takeIf { nowMs - it.cachedAtMs < METADATA_CACHE_TTL_MS }?.let {
             return@withContext it.metadata
         }
 
-        val fastMeta = fetchPlatformFastPath(cleanUrl, platform)
+        val fastMeta = fetchPlatformFastPath(effectiveUrl, platform)
         if (fastMeta != null) {
             storeCachedMetadata(cleanUrl, fastMeta)
             return@withContext fastMeta
@@ -214,30 +220,30 @@ class YoutubeDlEngine @Inject constructor(
             autoUpdateIfNeeded(force = false)
         }
 
-        val isPlaylist = UrlValidator.isPlaylistUrl(cleanUrl)
+        val isPlaylist = UrlValidator.isPlaylistUrl(effectiveUrl)
         val dto = try {
-            executeMetadataDumpWithRecovery(cleanUrl, platform, isPlaylist)
+            executeMetadataDumpWithRecovery(effectiveUrl, platform, isPlaylist)
         } catch (ce: CancellationException) {
             throw ce
         } catch (t: Throwable) {
             if (platform == Platform.INSTAGRAM) {
-                instagramClient.fetchMetadata(cleanUrl)?.let { fallback ->
+                instagramClient.fetchMetadata(effectiveUrl)?.let { fallback ->
                     storeCachedMetadata(cleanUrl, fallback)
                     return@withContext fallback
                 }
             }
-            logger.error("ytdlp", "extract_meta", "Falha ao analisar $cleanUrl", t)
+            logger.error("ytdlp", "extract_meta", "Falha ao analisar $effectiveUrl", t)
             throw NexusError.ExtractionError("Não foi possível ler dados do link: ${t.message?.take(140)}", t)
         }
 
         // Guard against quote-tweet media cascade when yt-dlp returns multiple entries for an X tweet
         val nonNullEntries = dto.entries.filterNotNull()
         val resolved = if (platform == Platform.TWITTER && nonNullEntries.isNotEmpty()) {
-            buildSingleVideoMetadata(cleanUrl, platform, nonNullEntries.first())
+            buildSingleVideoMetadata(effectiveUrl, platform, nonNullEntries.first())
         } else if (dto.type == "playlist" || nonNullEntries.isNotEmpty()) {
-            buildPlaylistMetadata(cleanUrl, platform, dto, nonNullEntries)
+            buildPlaylistMetadata(effectiveUrl, platform, dto, nonNullEntries)
         } else {
-            buildSingleVideoMetadata(cleanUrl, platform, dto)
+            buildSingleVideoMetadata(effectiveUrl, platform, dto)
         }
         storeCachedMetadata(cleanUrl, resolved)
         resolved
@@ -246,7 +252,10 @@ class YoutubeDlEngine @Inject constructor(
     private suspend fun fetchPlatformFastPath(cleanUrl: String, platform: Platform): MediaMetadata? =
         when (platform) {
             Platform.TWITTER -> twitterClient.fetchMetadata(cleanUrl)
-            Platform.INSTAGRAM -> if (cleanUrl.contains("/p/", ignoreCase = true)) {
+            Platform.INSTAGRAM -> if (
+                cleanUrl.contains("/p/", ignoreCase = true) ||
+                cleanUrl.contains("/share/", ignoreCase = true)
+            ) {
                 instagramClient.fetchMetadata(cleanUrl)
             } else {
                 null
@@ -346,21 +355,25 @@ class YoutubeDlEngine @Inject constructor(
         val firstErr = firstAttempt.exceptionOrNull() ?: return firstAttempt.getOrThrow()
         rethrowIfCancelled(firstErr)
 
-        if (platform == Platform.YOUTUBE && isRecoverableDownloadError(firstErr.message)) {
-            logger.warn("ytdlp", "meta_retry", "Erro recuperável ao analisar YouTube; atualizando yt-dlp e tentando fallback")
+        if (platform == Platform.YOUTUBE && YouTubeRecoveryPolicy.isRecoverableError(firstErr.message)) {
+            logger.warn(
+                "ytdlp",
+                "meta_retry",
+                "Falha ao analisar YouTube; tentando fallback visionos: ${firstErr.message?.take(280)}",
+            )
             autoUpdateIfNeeded(force = true)
-            val secondAttempt = runCatching {
-                val response = YoutubeDL.getInstance().execute(buildRequest(null), "meta_${System.nanoTime()}") { _, _, _ -> }
+            val fallbackAttempt = runCatching {
+                val response = YoutubeDL.getInstance().execute(
+                    buildRequest(YouTubeRecoveryPolicy.FALLBACK_EXTRACTOR_ARGS),
+                    "meta_${System.nanoTime()}",
+                ) { _, _, _ -> }
                 json.decodeFromString<YtDlpDumpDto>(response.out)
             }
-            if (secondAttempt.isSuccess) return secondAttempt.getOrThrow()
-            rethrowIfCancelled(secondAttempt.exceptionOrNull())
+            if (fallbackAttempt.isSuccess) return fallbackAttempt.getOrThrow()
+            rethrowIfCancelled(fallbackAttempt.exceptionOrNull())
 
-            val fallbackResp = YoutubeDL.getInstance().execute(
-                buildRequest(YOUTUBE_FALLBACK_EXTRACTOR_ARGS),
-                "meta_${System.nanoTime()}",
-            ) { _, _, _ -> }
-            return json.decodeFromString<YtDlpDumpDto>(fallbackResp.out)
+            val freshResp = YoutubeDL.getInstance().execute(buildRequest(null), "meta_${System.nanoTime()}") { _, _, _ -> }
+            return json.decodeFromString<YtDlpDumpDto>(freshResp.out)
         }
         throw firstErr
     }
@@ -382,35 +395,41 @@ class YoutubeDlEngine @Inject constructor(
         val firstErr = attempt1.exceptionOrNull() ?: return attempt1.getOrThrow()
         rethrowIfCancelled(firstErr)
 
-        var lastError: Throwable = firstErr
-        var userErrorMsg = "Falha durante o download: ${firstErr.message?.take(140)}"
+        val currentVer = resolveInstalledVersion() ?: BUNDLED_VERSION_LABEL
+        logger.warn("ytdlp", "download_attempt_1", "Tentativa 1 falhou (yt-dlp=$currentVer): ${firstErr.message?.take(280)}")
 
-        if (isRecoverableDownloadError(firstErr.message)) {
-            logger.warn("ytdlp", "retry_403", "Erro recuperável detectado; atualizando yt-dlp e tentando novamente")
+        var lastError: Throwable = firstErr
+        if (platform == Platform.YOUTUBE || YouTubeRecoveryPolicy.isRecoverableError(firstErr.message)) {
             clearWorkDirFiles(workDir)
             val updated = autoUpdateIfNeeded(force = true)
-            if (updated || platform == Platform.YOUTUBE) {
-                val attempt2 = executeAttempt(requestFactory(emptyList()), workDir, "${processId}_a2", processId, onProgress)
+            if (platform == Platform.YOUTUBE || updated) {
+                val attempt2Args = if (platform == Platform.YOUTUBE) {
+                    listOf("--extractor-args" to YouTubeRecoveryPolicy.FALLBACK_EXTRACTOR_ARGS)
+                } else {
+                    emptyList()
+                }
+                val attempt2 = executeAttempt(requestFactory(attempt2Args), workDir, "${processId}_a2", processId, onProgress)
                 if (attempt2.isSuccess) return attempt2.getOrThrow()
                 attempt2.exceptionOrNull()?.let { err ->
                     rethrowIfCancelled(err)
                     lastError = err
+                    logger.warn("ytdlp", "download_attempt_2", "Tentativa 2 falhou: ${err.message?.take(280)}")
                 }
             }
 
-            if (platform == Platform.YOUTUBE) {
+            if (platform == Platform.YOUTUBE && updated) {
                 clearWorkDirFiles(workDir)
-                val extra = listOf("--extractor-args" to YOUTUBE_FALLBACK_EXTRACTOR_ARGS)
-                val attempt3 = executeAttempt(requestFactory(extra), workDir, "${processId}_a3", processId, onProgress)
+                val attempt3 = executeAttempt(requestFactory(emptyList()), workDir, "${processId}_a3", processId, onProgress)
                 if (attempt3.isSuccess) return attempt3.getOrThrow()
                 attempt3.exceptionOrNull()?.let { err ->
                     rethrowIfCancelled(err)
                     lastError = err
+                    logger.warn("ytdlp", "download_attempt_3", "Tentativa 3 falhou: ${err.message?.take(280)}")
                 }
-                userErrorMsg = "YouTube bloqueou temporariamente (HTTP 403). Atualize o yt-dlp em Configurações e tente novamente."
             }
         }
 
+        val userErrorMsg = YouTubeRecoveryPolicy.formatDownloadError(lastError.message, platform)
         throw NexusError.ExtractionError(userErrorMsg, lastError)
     }
 
@@ -453,7 +472,6 @@ class YoutubeDlEngine @Inject constructor(
         extraArgs: List<Pair<String, String?>>,
     ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
         addOption("-o", "${workDir.absolutePath}/%(title).90s.%(ext)s")
-        addOption("--no-warnings")
         addOption("--no-playlist")
         addOption("--no-mtime")
         addOption("--restrict-filenames")
@@ -487,7 +505,6 @@ class YoutubeDlEngine @Inject constructor(
         extraArgs: List<Pair<String, String?>>,
     ): YoutubeDLRequest = YoutubeDLRequest(url).apply {
         addOption("-o", "${workDir.absolutePath}/clip_%(title).70s.%(ext)s")
-        addOption("--no-warnings")
         addOption("--no-playlist")
         addOption("--no-mtime")
         addOption("--restrict-filenames")
@@ -509,16 +526,6 @@ class YoutubeDlEngine @Inject constructor(
         extraArgs.forEach { (flag, value) ->
             if (value == null) addOption(flag) else addOption(flag, value)
         }
-    }
-
-    private fun isRecoverableDownloadError(message: String?): Boolean {
-        val lower = message.orEmpty().lowercase()
-        return lower.contains("403") ||
-            lower.contains("forbidden") ||
-            lower.contains("i/o operation on closed file") ||
-            lower.contains("sign in to confirm") ||
-            lower.contains("nsig") ||
-            lower.contains("unable to extract")
     }
 
     private fun clearWorkDirFiles(workDir: File) {
@@ -662,9 +669,7 @@ class YoutubeDlEngine @Inject constructor(
 
     private companion object {
         const val BUNDLED_VERSION_LABEL = "2025.11.12 (empacotada)"
-        const val AUTO_UPDATE_INTERVAL_MS = 86_400_000L
         const val METADATA_CACHE_TTL_MS = 300_000L
         const val MAX_METADATA_CACHE_ENTRIES = 16
-        const val YOUTUBE_FALLBACK_EXTRACTOR_ARGS = "youtube:player_client=android_vr,android,web"
     }
 }

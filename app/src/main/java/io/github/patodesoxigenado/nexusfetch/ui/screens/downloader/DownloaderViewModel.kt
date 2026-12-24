@@ -12,6 +12,7 @@ import io.github.patodesoxigenado.nexusfetch.data.local.storage.WorkDirCleaner
 import io.github.patodesoxigenado.nexusfetch.data.remote.DirectMediaDownloader
 import io.github.patodesoxigenado.nexusfetch.data.telemetry.NetworkGuard
 import io.github.patodesoxigenado.nexusfetch.data.telemetry.NetworkTransport
+import io.github.patodesoxigenado.nexusfetch.data.telemetry.NexusLogger
 import io.github.patodesoxigenado.nexusfetch.domain.error.NexusError
 import io.github.patodesoxigenado.nexusfetch.domain.model.AppSettings
 import io.github.patodesoxigenado.nexusfetch.domain.model.HistoryEntry
@@ -45,6 +46,7 @@ class DownloaderViewModel @Inject constructor(
     private val publisher: MediaStorePublisher,
     private val workDirCleaner: WorkDirCleaner,
     private val historyDao: HistoryDao,
+    private val logger: NexusLogger,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow(DownloaderUiState())
@@ -78,6 +80,7 @@ class DownloaderViewModel @Inject constructor(
         val raw = _uiState.value.urlInput.trim()
         val validation = UrlValidator.validateUrl(raw)
         if (validation.status == ValidationStatus.INVALID) {
+            logger.warn("downloader", "invalid_url", "URL rejeitada: ${raw.take(80)}")
             _uiState.update {
                 it.copy(
                     sourceState = DownloaderSourceState.Error(validation.message),
@@ -131,6 +134,7 @@ class DownloaderViewModel @Inject constructor(
                 }
             } catch (t: Throwable) {
                 val msg = (t as? NexusError)?.userMessage ?: (t.message ?: "Erro ao analisar o link.")
+                logger.error("downloader", "analyze_error", msg, t)
                 _uiState.update {
                     it.copy(sourceState = DownloaderSourceState.Error(msg))
                 }

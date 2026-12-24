@@ -8,6 +8,7 @@ import io.github.patodesoxigenado.nexusfetch.data.engine.YoutubeDlEngine
 import io.github.patodesoxigenado.nexusfetch.data.local.datastore.SettingsRepository
 import io.github.patodesoxigenado.nexusfetch.data.telemetry.NetworkGuard
 import io.github.patodesoxigenado.nexusfetch.data.telemetry.NetworkTransport
+import io.github.patodesoxigenado.nexusfetch.data.telemetry.NexusLogger
 import io.github.patodesoxigenado.nexusfetch.domain.error.NexusError
 import io.github.patodesoxigenado.nexusfetch.domain.model.AppSettings
 import io.github.patodesoxigenado.nexusfetch.domain.model.MediaJobRequest
@@ -46,6 +47,7 @@ class QuickShareViewModel @Inject constructor(
     private val jobOrchestrator: JobOrchestrator,
     private val settingsRepository: SettingsRepository,
     private val networkGuard: NetworkGuard,
+    private val logger: NexusLogger,
 ) : ViewModel() {
 
     private val _uiState = MutableStateFlow<QuickShareUiState>(QuickShareUiState.Idle)
@@ -60,6 +62,7 @@ class QuickShareViewModel @Inject constructor(
         val candidate = urlRegex.find(rawText)?.value?.trimEnd('.', ',', ';', ')') ?: rawText.trim()
         val validation = UrlValidator.validateUrl(candidate)
         if (validation.status == ValidationStatus.INVALID) {
+            logger.warn("share", "invalid_url", "URL compartilhada rejeitada: ${candidate.take(80)}")
             _uiState.value = QuickShareUiState.Error(validation.message)
             return
         }
@@ -86,6 +89,7 @@ class QuickShareViewModel @Inject constructor(
                 )
             } catch (t: Throwable) {
                 val msg = (t as? NexusError)?.userMessage ?: (t.message ?: "Erro ao analisar o link.")
+                logger.error("share", "analyze_error", msg, t)
                 _uiState.value = QuickShareUiState.Error(msg)
             }
         }

@@ -8,6 +8,7 @@ import io.github.patodesoxigenado.nexusfetch.data.local.storage.MediaStorePublis
 import io.github.patodesoxigenado.nexusfetch.data.local.storage.WorkDirCleaner
 import io.github.patodesoxigenado.nexusfetch.data.remote.DirectMediaDownloader
 import io.github.patodesoxigenado.nexusfetch.data.telemetry.NetworkGuard
+import io.github.patodesoxigenado.nexusfetch.data.telemetry.NexusLogger
 import io.github.patodesoxigenado.nexusfetch.domain.model.AppSettings
 import io.github.patodesoxigenado.nexusfetch.domain.model.MediaMetadata
 import io.github.patodesoxigenado.nexusfetch.domain.model.MediaType
@@ -69,6 +70,7 @@ class StateResetTest {
             publisher = mockk<MediaStorePublisher>(relaxed = true),
             workDirCleaner = mockk<WorkDirCleaner>(relaxed = true),
             historyDao = mockk<HistoryDao>(relaxed = true),
+            logger = mockk<NexusLogger>(relaxed = true),
         )
 
         val meta1 = MediaMetadata(

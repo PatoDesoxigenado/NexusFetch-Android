@@ -55,6 +55,7 @@ object UrlValidator {
         Platform.INSTAGRAM to listOf(
             Regex("""(?:https?://)?(?:www\.)?instagram\.com$IG_POST_PATH""", RegexOption.IGNORE_CASE),
             Regex("""(?:https?://)?(?:www\.)?instagr\.am$IG_POST_PATH""", RegexOption.IGNORE_CASE),
+            Regex("""(?:https?://)?(?:www\.)?instagram\.com/share/(?:[a-zA-Z0-9_-]+/)?[a-zA-Z0-9_-]+""", RegexOption.IGNORE_CASE),
             Regex("""(?:https?://)?(?:www\.)?instagram\.com/stories/[a-zA-Z0-9_.-]+/[0-9]+""", RegexOption.IGNORE_CASE),
         ),
         Platform.TWITTER to listOf(

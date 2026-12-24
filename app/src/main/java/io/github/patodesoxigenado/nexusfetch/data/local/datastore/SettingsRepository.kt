@@ -80,10 +80,25 @@ class SettingsRepository @Inject constructor(
         context.nexusDataStore.edit { it[Keys.DEFAULT_QUALITY_HEIGHT] = height ?: 0 }
     }
 
+    suspend fun setYtDlpVersion(version: String) {
+        context.nexusDataStore.edit {
+            it[Keys.YTDLP_VERSION] = version
+        }
+    }
+
     suspend fun recordYtDlpVersion(version: String) {
         context.nexusDataStore.edit {
             it[Keys.YTDLP_VERSION] = version
             it[Keys.LAST_YTDLP_UPDATE_MS] = System.currentTimeMillis()
+        }
+    }
+
+    suspend fun recordYtDlpUpdateAttempt(version: String?, epochMs: Long = System.currentTimeMillis()) {
+        context.nexusDataStore.edit {
+            it[Keys.LAST_YTDLP_UPDATE_MS] = epochMs
+            if (!version.isNullOrBlank()) {
+                it[Keys.YTDLP_VERSION] = version
+            }
         }
     }
 
